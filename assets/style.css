@@ -132,8 +132,9 @@ textarea{width:100%;margin-top:12px;background:var(--bg2);color:var(--ink);borde
 .ofoot b{font-family:var(--mono)}.ofoot small{color:var(--dim);font-size:13px}
 .shop{border-color:rgba(255,138,76,.35);background:linear-gradient(160deg,rgba(255,138,76,.08),transparent 50%),var(--panel)}
 .shop .btn{background:#ff8a4c;box-shadow:0 8px 30px -12px #ff8a4c}
-.free{font:14px var(--mono);color:#ffb38a}
-.aff{margin-top:16px}
+.offers{grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+.inc{list-style:none;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:6px}
+.inc li{font:13px var(--mono);color:#ffb38a;border:1px solid rgba(255,138,76,.35);border-radius:99px;padding:3px 10px}
 .foot{border-top:1px solid var(--line);color:var(--mute);font-size:14px}
 .foot p{max-width:90ch;margin:0 0 10px}.foot .links a{color:var(--dim)}
 
