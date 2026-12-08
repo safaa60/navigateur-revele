@@ -431,11 +431,9 @@ const shareText = () => t('share_text', { s: R.score, n: nb(2 ** R.bits) }) + ' 
 
 /* ---------- liens, langue, boutons ---------- */
 function setLinks() {
-  const A = C.affiliates || {}, S = C.shop || {};
-  const card = (k, o) => { const el = $('#' + k); if (!el) return; if (!o || !o.url) { el.hidden = true; return; }
-    el.hidden = false; el.querySelector('.nm').textContent = o.name || ''; el.querySelector('.of').textContent = (o.offer && (o.offer[lang] || o.offer.fr)) || ''; el.querySelector('a').href = o.url; };
-  card('aff-vpn', A.vpn); card('aff-pw', A.passwords);
-  if (S.packUrl) $('#shopA').href = S.packUrl; if (S.freeUrl) $('#freeA').href = S.freeUrl; else $('#freeA').hidden = true;
+  const S = C.shop || {};
+  if (S.packUrl) $('#shopA').href = S.packUrl;
+  if (S.freeUrl) $('#freeA').href = S.freeUrl;
   $('#price').textContent = S.price || '';
   document.querySelectorAll('[data-brand]').forEach(e => e.textContent = S.brand || '0xSheets');
   if (C.sourceUrl) $('#srcA').href = C.sourceUrl; if (C.authorUrl) $('#authA').href = C.authorUrl;
