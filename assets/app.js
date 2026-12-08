@@ -60,7 +60,8 @@ async function getUA() {
 /* ---------- langue, fuseau, écran, matériel ---------- */
 function getLang() {
   const l = navigator.languages && navigator.languages.length ? [...navigator.languages] : [navigator.language];
-  const bits = Math.min(7, 2.5 + (l.length - 1) * 1.5 + (/^(fr|en)/i.test(l[0]) ? 0 : 1));
+  const prim = new Set(l.map(x => String(x).split('-')[0].toLowerCase()));
+  const bits = Math.min(7, 2 + (prim.size - 1) * 1.5 + (l.length > prim.size ? 0.5 : 0) + (/^(fr|en)/i.test(l[0]) ? 0 : 1));
   return { id: 'lang', value: l.join(', '), bits, stable: l.join(','), list: l };
 }
 function getTZ() {
@@ -114,11 +115,19 @@ function drawCanvas() {
 async function getCanvas() {
   try {
     const a = drawCanvas(), b = drawCanvas();
-    if (a.length < 200) return { id: 'canvas', value: t('blocked'), bits: 1, stable: 'blocked' };
+    let noisy = a !== b || !!navigator.brave;
+    try {
+      const c = document.createElement('canvas'); c.width = c.height = 16;
+      const x = c.getContext('2d', { willReadFrequently: true }); x.fillStyle = 'rgb(10,20,30)'; x.fillRect(0, 0, 16, 16);
+      const d = x.getImageData(0, 0, 16, 16).data;
+      if (d.every(v => v === 0) || d.every(v => v === 255)) return { id: 'canvas', value: t('blocked'), bits: 1, stable: 'blocked', prot: 'blocked' };
+      for (let i = 0; i < d.length; i += 4) if (d[i] !== 10 || d[i + 1] !== 20 || d[i + 2] !== 30) { noisy = true; break; }
+    } catch {}
+    if (a.length < 1500) return { id: 'canvas', value: t('blocked'), bits: 1, stable: 'blocked', prot: 'blocked' };
     const h = (await hash(a)).slice(0, 12);
-    if (a !== b) return { id: 'canvas', value: h + (lang === 'fr' ? ' (bruité : protection active)' : ' (noisy: protection on)'), bits: 1, stable: 'noisy' };
+    if (noisy) return { id: 'canvas', value: h + (lang === 'fr' ? ' (bruité : protection active)' : ' (noisy: protection on)'), bits: 1, stable: 'noisy', prot: 'noise' };
     return { id: 'canvas', value: h, bits: 8, stable: h };
-  } catch { return { id: 'canvas', value: t('blocked'), bits: 1, stable: 'blocked' }; }
+  } catch { return { id: 'canvas', value: t('blocked'), bits: 1, stable: 'blocked', prot: 'blocked' }; }
 }
 
 /* ---------- audio ---------- */
@@ -275,6 +284,23 @@ async function line(cls, text) {
 }
 const lvl = b => b >= 6 ? 'hi' : b >= 2.5 ? 'mid' : 'lo';
 
+function protections(r) {
+  const L = lang === 'fr', list = [];
+  const noise = r.canvas.prot === 'noise', blocked = r.canvas.prot === 'blocked';
+  const ff = /^Firefox/.test(r.ua.browser || '');
+  const uniform = ff && r.tz.tz === 'UTC' && (noise || blocked);
+  if (navigator.brave) list.push(L ? 'Brave (empreinte brouillée)' : 'Brave (fingerprint randomised)');
+  if (uniform) list.push(L ? 'mode anti-empreinte (type Tor)' : 'anti-fingerprinting mode (Tor style)');
+  if (noise && !navigator.brave) list.push(L ? 'canvas bruité' : 'noisy canvas');
+  if (blocked) list.push(L ? 'canvas bloqué' : 'canvas blocked');
+  if (!r.gpu.gpu) list.push(L ? 'carte graphique masquée' : 'GPU hidden');
+  if (r.rtc.state === 'mdns' || r.rtc.state === 'block') list.push(L ? 'IP locale protégée' : 'local IP protected');
+  if (r.fonts.list && r.fonts.list.length <= 4) list.push(L ? 'polices limitées' : 'fonts limited');
+  if (r.adblock.stable === 'true') list.push(L ? 'bloqueur de pub' : 'ad blocker');
+  if (navigator.globalPrivacyControl) list.push('GPC');
+  return { list, noise: noise || !!navigator.brave, uniform };
+}
+
 async function scan() {
   if (running) return; running = true;
   log.textContent = ''; bar.style.width = '0'; $('#status').textContent = t('scanning');
@@ -295,10 +321,14 @@ async function scan() {
   }
   const ids = ['ua', 'lang', 'tz', 'screen', 'hw', 'gpu', 'canvas', 'audio', 'fonts', 'plugins', 'touch', 'rtc'].map(k => res[k].stable).join('§');
   const id = (await hash(ids)).slice(0, 16);
+  if (navigator.brave) { ['audio', 'plugins', 'hw'].forEach(k => { if (res[k].bits > 1) res[k].bits = 1; }); }
+  const prots = protections(res);
   const raw = Object.values(res).reduce((a, r) => a + (r.bits || 0), 0);
-  const bits = Math.min(40, raw * 0.62);
-  const score = Math.round(Math.min(1, bits / 33) * 100);
-  R = { res, id, bits, score };
+  let bits = raw * 0.62;
+  if (prots.uniform) bits *= 0.35; else if (prots.noise) bits *= 0.55;
+  const score = Math.max(3, Math.min(97, Math.round(100 * (1 - Math.exp(-bits / 22)))));
+  const exposed = Object.values(res).filter(r => r.bits >= 2.5).length;
+  R = { res, id, bits, score, prots, exposed };
   await line('ok', '[✓] ' + t('log_end', { n: STEPS.length }) + ' · ID ' + id);
   $('#status').textContent = t('done');
   running = false; document.body.classList.remove('scanning');
@@ -313,7 +343,7 @@ const fmtN = n => {
   return String(Math.round(n));
 };
 const nb = n => { const f = fmtN(n); return lang === 'fr' && /illi/.test(f) ? f + ' de' : f; };
-const verdict = s => s >= 90 ? 3 : s >= 70 ? 2 : s >= 40 ? 1 : 0;
+const verdict = s => s >= 75 ? 3 : s >= 55 ? 2 : s >= 30 ? 1 : 0;
 const VCOL = ['#5cf2a0', '#ffc857', '#ff8a4c', '#ff4d5e'];
 
 function dossier() {
@@ -354,9 +384,9 @@ function render(fresh) {
   document.documentElement.style.setProperty('--v', col);
   $('#score').textContent = score;
   $('#verdict').textContent = t('v' + v);
-  $('#vdesc').textContent = t('vd' + v);
-  $('#bitsN').textContent = bits.toFixed(1);
-  $('#oneIn').textContent = nb(2 ** bits);
+  $('#vdesc').textContent = t('vd' + v, { x: R.exposed });
+  $('#exposed').textContent = R.exposed + ' / ' + Object.keys(res).length;
+  $('#prots').textContent = R.prots.list.length ? R.prots.list.join(' · ') : t('prot_none');
   $('#fpid').textContent = id.match(/.{4}/g).join(' ');
   const ring = $('#ring'), L = 2 * Math.PI * 88;
   ring.style.strokeDasharray = L; ring.style.strokeDashoffset = fresh && !calm ? L : L * (1 - score / 100);
@@ -405,18 +435,18 @@ function drawCard() {
   x.beginPath(); x.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * score / 100); x.stroke(); x.shadowBlur = 0;
   x.textAlign = 'center'; x.fillStyle = '#ffffff'; x.font = `800 170px ${MONO}`; x.fillText(score, cx, cy + 50);
   x.fillStyle = '#8fa39a'; x.font = `500 32px ${MONO}`; x.fillText('/100', cx, cy + 105);
-  x.font = `500 26px ${MONO}`; x.fillText(lang === 'fr' ? 'score de traçabilité' : 'trackability score', cx, cy - r - 44);
+  x.font = `500 26px ${MONO}`; x.fillText(t('score_label').toLowerCase(), cx, cy - r - 44);
   x.fillStyle = col; x.font = `700 52px ${MONO}`; x.fillText(t('v' + v), cx, cy + 285);
   x.fillStyle = '#d9e4de'; x.font = `500 30px ${MONO}`;
-  x.fillText((lang === 'fr' ? '1 sur ~' : '1 in ~') + nb(2 ** bits) + ' ' + t('browsers'), cx, cy + 352);
+  x.fillText(t('card_line', { x: R.exposed, n: Object.keys(res).length }), cx, cy + 352);
   x.textAlign = 'left';
   const top = Object.values(res).filter(s => s.bits > 0).sort((a, b) => b.bits - a.bits).slice(0, 4);
-  let y = 1045; x.font = `500 26px ${MONO}`;
+  let y = 1030; x.font = `500 26px ${MONO}`;
   top.forEach(s => {
     x.fillStyle = '#b9c8c0'; x.fillText(t('s_' + s.id), 72, y);
     x.fillStyle = '#1a2420'; x.fillRect(560, y - 20, 448, 18);
     x.fillStyle = VCOL[s.bits >= 6 ? 3 : s.bits >= 2.5 ? 1 : 0]; x.fillRect(560, y - 20, 448 * Math.min(1, s.bits / 10), 18);
-    y += 52;
+    y += 48;
   });
   x.fillStyle = '#5c6e66'; x.font = `500 24px ${MONO}`; x.fillText('ID ' + id.match(/.{4}/g).join(' '), 72, 1256);
   x.fillStyle = '#5cf2a0'; x.font = `700 28px ${MONO}`;
@@ -427,7 +457,7 @@ function drawCard() {
     cv.toBlob(b => { if (!b) return; if (cardURL) URL.revokeObjectURL(cardURL); cardURL = URL.createObjectURL(b); $('#cardImg').src = cardURL; $('#dl').href = cardURL; }, 'image/png');
   } catch {}
 }
-const shareText = () => t('share_text', { s: R.score, n: nb(2 ** R.bits) }) + ' ' + (C.siteUrl || location.href);
+const shareText = () => t('share_text', { s: R.score, x: R.exposed, n: Object.keys(R.res).length }) + ' ' + (C.siteUrl || location.href);
 
 /* ---------- liens, langue, boutons ---------- */
 function setLinks() {
