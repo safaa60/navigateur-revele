@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ce que ton navigateur révèle de toi</title>
+<meta name="claude:search" content="Scanner d'empreinte navigateur au style terminal : la page analyse en direct ce que le navigateur du visiteur dévoile (canvas, WebGL, audio, polices, écran, fuite d'IP WebRTC) et calcule un score de traçabilité. Elle explique chaque signal, donne des conseils pour réduire l'empreinte et génère une carte de score partageable en PNG. Équivalent d'un test de type browser fingerprinting ou panopticlick.">
+<meta name="description" content="Sans cookie ni autorisation, ton navigateur révèle de quoi t'identifier parmi des millions. Scan 100 % local, score de traçabilité et conseils.">
+<meta property="og:title" content="Ce que ton navigateur révèle de toi">
+<meta property="og:description" content="Scan en direct de ton empreinte navigateur. 100 % local, rien n'est envoyé. Quel est ton score ?">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://safaa60.github.io/navigateur-revele/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#080b0a">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="top">
+  <a class="logo" href="#" aria-label="Accueil"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#5cf2a0"/><path d="M8 11l6 5-6 5M16 22h8" stroke="#080b0a" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span><b data-brand>0xSheets</b> <span data-i="brand_sub">scanner d'empreinte</span></span></a>
+  <button id="langBtn" class="ghost sm" type="button">EN</button>
+</header>
+
+<main>
+<section class="hero band">
+  <div class="intro">
+    <h1 data-i="title">Ce que ton navigateur révèle de toi</h1>
+    <p class="lede" data-i="lede"></p>
+    <ul class="promise">
+      <li data-i="promise1"></li><li data-i="promise2"></li><li data-i="promise3"></li>
+    </ul>
+    <button id="rescan" class="btn" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span data-i="rescan">Relancer le scan</span></button>
+  </div>
+  <div class="term" aria-live="polite">
+    <div class="tbar"><i></i><i></i><i></i><span data-i="term_title"></span><em id="status"></em></div>
+    <div id="log" class="log"></div>
+    <div class="prog"><span id="bar"></span></div>
+  </div>
+</section>
+
+<section id="results" class="band res wait">
+  <div class="scorecard">
+    <div class="gauge">
+      <svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="88" class="track"/><circle id="ring" cx="100" cy="100" r="88" class="ring"/></svg>
+      <div class="gnum"><b id="score">–</b><span>/100</span></div>
+    </div>
+    <div class="vtext">
+      <p class="lbl" data-i="score_label"></p>
+      <h2 id="verdict">…</h2>
+      <p id="vdesc"></p>
+      <dl class="facts">
+        <div><dt data-i="one_in"></dt><dd><b id="oneIn">–</b> <span data-i="browsers"></span></dd></div>
+        <div><dt data-i="bits"></dt><dd><b id="bitsN">–</b> bits</dd></div>
+        <div class="wide"><dt data-i="id_label"></dt><dd><code id="fpid">––––</code></dd><p class="hint" data-i="id_hint"></p></div>
+      </dl>
+    </div>
+  </div>
+
+  <div class="split">
+    <article class="dossier">
+      <h3 data-i="dossier_h"></h3>
+      <p id="dossier"></p>
+    </article>
+    <aside id="rtc" class="rtc"></aside>
+  </div>
+
+  <h2 class="sec" data-i="signals_h"></h2>
+  <p class="sub" data-i="signals_p"></p>
+  <div class="sighead" aria-hidden="true"><span data-i="col_signal"></span><span data-i="col_value"></span><span data-i="col_bits"></span></div>
+  <div id="signals" class="signals"></div>
+</section>
+
+<section class="band fix">
+  <div class="fixgrid">
+    <div>
+      <h2 class="sec" data-i="fix_h"></h2>
+      <p class="sub" data-i="fix_p"></p>
+      <ol id="prio" class="prio"></ol>
+    </div>
+    <div>
+      <h3 data-i="tools_h"></h3>
+      <ul class="tools">
+        <li><b data-i="t_ff"></b><span data-i="t_ff_d"></span></li>
+        <li><b data-i="t_brave"></b><span data-i="t_brave_d"></span></li>
+        <li><b data-i="t_tor"></b><span data-i="t_tor_d"></span></li>
+        <li><b data-i="t_ubo"></b><span data-i="t_ubo_d"></span></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="band share">
+  <div class="sharegrid">
+    <div class="cardwrap"><canvas id="card" hidden></canvas><img id="cardImg" alt="Carte de score" width="1080" height="1350"></div>
+    <div>
+      <h2 class="sec" data-i="share_h"></h2>
+      <p class="sub" data-i="share_p"></p>
+      <div class="btns">
+        <a id="dl" class="btn" download="mon-empreinte-navigateur.png" href="#"><span data-i="dl"></span></a>
+        <button id="share" class="ghost" type="button" data-i="share_btn"></button>
+        <button id="copy" class="ghost" type="button" data-i="copy"></button>
+      </div>
+      <textarea id="shareTxt" hidden rows="3" aria-label="Texte à partager"></textarea>
+      <p class="hint" data-i="save_hint"></p>
+    </div>
+  </div>
+</section>
+
+<section class="band protect">
+  <h2 class="sec" data-i="protect_h"></h2>
+  <p class="sub" data-i="protect_p"></p>
+  <div class="offers">
+    <article id="aff-vpn" class="offer">
+      <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4l16 6v12c0 10-7 18-16 22C15 40 8 32 8 22V10z" fill="#5cf2a0" opacity=".16"/><path d="M24 4l16 6v12c0 10-7 18-16 22C15 40 8 32 8 22V10z" fill="none" stroke="#5cf2a0" stroke-width="2.5"/><path d="M17 24l5 5 9-10" fill="none" stroke="#5cf2a0" stroke-width="3" stroke-linecap="round"/></svg>
+      <h3 data-i="vpn_h"></h3><p data-i="vpn_d"></p>
+      <div class="ofoot"><span><b class="nm"></b> <small class="of"></small></span><a class="btn sm" rel="sponsored noopener" target="_blank" href="#"><span data-i="go"></span></a></div>
+    </article>
+    <article id="aff-pw" class="offer">
+      <svg viewBox="0 0 48 48" aria-hidden="true"><rect x="9" y="21" width="30" height="22" rx="5" fill="#ffc857" opacity=".16"/><rect x="9" y="21" width="30" height="22" rx="5" fill="none" stroke="#ffc857" stroke-width="2.5"/><path d="M16 21v-6a8 8 0 0 1 16 0v6" fill="none" stroke="#ffc857" stroke-width="2.5"/><circle cx="24" cy="32" r="3" fill="#ffc857"/></svg>
+      <h3 data-i="pw_h"></h3><p data-i="pw_d"></p>
+      <div class="ofoot"><span><b class="nm"></b> <small class="of"></small></span><a class="btn sm" rel="sponsored noopener" target="_blank" href="#"><span data-i="go"></span></a></div>
+    </article>
+    <article class="offer shop">
+      <svg viewBox="0 0 48 48" aria-hidden="true"><rect x="8" y="6" width="26" height="34" rx="3" fill="#ff8a4c" opacity=".16"/><rect x="14" y="10" width="26" height="34" rx="3" fill="#0e1311" stroke="#ff8a4c" stroke-width="2.5"/><path d="M19 19h16M19 25h16M19 31h10" stroke="#ff8a4c" stroke-width="2.5" stroke-linecap="round"/></svg>
+      <h3><span data-i="shop_h"></span></h3><p data-i="shop_d"></p>
+      <div class="ofoot"><span><b data-brand>0xSheets</b> <small id="price"></small></span><a id="shopA" class="btn sm" target="_blank" rel="noopener" href="#"><span data-i="shop_cta"></span></a></div>
+      <a id="freeA" class="free" target="_blank" rel="noopener" href="#" data-i="free_cta"></a>
+    </article>
+  </div>
+  <p class="hint aff" data-i="aff_note"></p>
+</section>
+</main>
+
+<footer class="band foot">
+  <p data-i="foot_priv"></p>
+  <p data-i="foot_method"></p>
+  <p class="links"><a id="srcA" href="#" target="_blank" rel="noopener" data-i="source"></a> · <span data-i="by"></span> <a id="authA" href="#" target="_blank" rel="noopener" data-brand>0xSheets</a></p>
+</footer>
+
+<script src="config.js"></script>
+<script src="assets/i18n.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>
